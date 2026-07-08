@@ -1,0 +1,47 @@
+{
+  "summary": "Third-iteration testing of Point Penta v3 data-architecture refactor (Developers/Projects/Testimonials/FAQs + expanded UAE listings/agents). Backend: 79/79 pytest pass (63 legacy + 16 new v3 tests in test_v3_content.py). All new endpoints verified: GET /api/developers returns exactly 8 with slug/name/bio/hero_image/featured_communities; /api/developers/emaar returns 2 projects + 7 listings embedded; /api/projects returns 12 with ?status=off-plan filter returning 6 and ?status=completed returning 6; /api/projects/six-senses-the-palm has developer object name='Select Group' and listings array; /api/testimonials returns 6 with quote/author_name/author_role/rating; /api/faqs returns 10 across all 7 categories (Buying, Golden Visa, Mortgages, Taxes, Off-plan, Renting, Point Penta); GET /api/listings/{PP-DTD-001} correctly enriches with developer_slug='emaar', developer_name='Emaar Properties', project_slug='burj-vista', project_name='Burj Vista'; GET /api/listings total=20 spanning all 12 required communities; /api/agents returns 11 users with all 6 seeded agent emails (sarah, raj, olga, hana, michael, wei) each carrying photo_url/bio/languages/specializations. Frontend: /developers page renders 8 cards with breadcrumb + correct SEO title 'UAE developers we work with · Point Penta'; /developers/emaar renders hero+bio+'Signature projects' grid (2 projects) + 'Available mandates by Emaar Properties' grid (7 listings); /projects lists 12 cards, Off-plan and Completed filter tabs both narrow to 6 each; /projects/six-senses-the-palm has hero, description, amenities, sticky sidebar with WhatsApp + Register interest lead form (name/email/phone), 'Select Group' developer link + 'Current mandates in Six Senses Residences The Palm' listings grid; /faq shows all 7 category groups; Home shows TestimonialsStrip ('CLIENT VOICES · Twelve years of trusted mandates.') with 4 testimonial cards (5 gold stars + quote + author + role); /properties/{Burj-Vista} has 'View project · Burj Vista →' AND 'More by Emaar Properties →' cross-links in the Developer & Delivery card. Nav shows Projects and Developers replacing Off-Plan/Commercial. Prior-iteration duplicate-canonical SEO bug is fixed — /developers has exactly one <link rel=canonical> and og:url matching page path.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "/properties/{Burj Vista} — Developer & Delivery card",
+        "issues": ["The 'DEVELOPER' row shows just 'Emaar' (short label from listing.developer field) while the 'More by Emaar Properties →' link uses the full brand name. Minor inconsistency — consider always resolving to the developer collection's canonical name (developer_name from enrichment) so the two references match."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_v3_content.py",
+    "/app/backend/tests/test_v2_features.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/pytest/pytest_v3_results.xml"
+  ],
+  "action_items": [
+    "Optional: reconcile short 'Emaar' label vs full 'Emaar Properties' in property detail Developer row (use developer_name from enrichment)."
+  ],
+  "critical_code_review_comments": [
+    "server.py has grown to ~1080 lines mixing 10 domains (auth/listings/leads/developers/projects/testimonials/faqs/calculators/notifications/analytics/AI/SEO). Carry-forward suggestion from prior iterations: split into /app/backend/routes/*.py by domain — an empty routes/ directory already exists suggesting this refactor was planned but not executed.",
+    "/api/developers/{slug} attaches BOTH `projects` and `listings` arrays inline. For developers with many mandates this will grow the payload significantly. Consider paginating listings or exposing them via a separate /api/developers/{slug}/listings endpoint.",
+    "Testimonials endpoint returns published=true items sorted by created_at desc; consider adding a `featured` boolean + explicit ordering so the home strip can pin curated ones instead of relying on insertion order.",
+    "Six leftover TEST_ prefixed listings from prior pytest runs still visible in admin — teardown fixture still not added to backend_test.py (flagged in iter 2). Also 4 leftover `test_a_*@x.com` agents in DB from TestAdminAgents::test_admin_creates_agent — consider cleanup fixture.",
+    "GET /api/agents returns ALL users with role in {agent,admin} including test-generated agents (test_a_a09720@x.com etc.). Public Team page will show these test accounts. Consider filtering by a `published`/`is_public` flag or excluding emails matching a test regex."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_v3_content.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (79/79)",
+    "frontend": "100% — all 8 review-request UI checks passed on desktop viewport"
+  },
+  "test_credentials": "admin@pointpenta.ae / Penta@Admin2026 (admin) and 6 seeded agents (sarah/raj/olga/hana/michael/wei @pointpenta.ae with Agent@{First}2026 passwords). /app/memory/test_credentials.md still empty; recommend main agent populate.",
+  "seed_data_creation": "test_v3_content.py is READ-ONLY (no writes/leftover data). backend_test.py still leaves TEST_ listings + test_a_*@x.com agents — main agent should add teardown fixture.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run full backend suite with: `REACT_APP_BACKEND_URL=<url> python -m pytest backend/tests/ -v -n 0 --junitxml=/app/test_reports/pytest/pytest_results.xml` (79 tests, ~25s). Env var MUST be exported to shell — pytest picks it up via os.environ.get inside test files. New v3 file test_v3_content.py is idempotent and safe to run in parallel. Frontend routes to verify after any change: /developers, /developers/emaar, /projects, /projects/six-senses-the-palm, /faq, /properties/dcc86f1a-a831-4b79-a9dd-77b77ec8b131 (Burj Vista PP-DTD-001). Testimonials strip section uses text 'CLIENT VOICES · Twelve years of trusted mandates.' (not 'From our clients' or 'Testimonial' — those strings are NOT present in the DOM).",
+  "rca_of_the_issue": "N/A — no bugs found in this iteration."
+}

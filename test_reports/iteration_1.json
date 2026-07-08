@@ -1,0 +1,50 @@
+{
+  "summary": "First-iteration testing of Point Penta Real Estate MVP. Backend: 50/51 pytest tests pass; one flaky failure on /api/ai/describe-listing due to intermittent Emergent LLM 'Budget exceeded' errors (endpoint itself works when retried in isolation). Frontend: home, KPI strip, properties list, property detail, lead form (submits successfully with 'Thank you' state), areas index + detail, calculators (all 4 tabs compute correctly), login redirect, admin dashboard, admin listings (12 rows with status filters), admin listings/new form (AI-generate button present), admin leads Kanban (5/6 columns detected), admin agents (new-agent modal opens), agent login + own listings. AI chat streams correctly (Claude Sonnet 4.5 SSE) once the panel is opened via JS. HIGH-PRIORITY: the AI-chat floating button is covered by the 'Made with Emergent' badge (#emergent-badge overlays the toggle), so a normal user click never opens the concierge panel.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/ai/describe-listing", "issue": "Intermittently returns 500 with 'litellm.BadRequestError: Budget has been exceeded! Current cost: 0.0, Max budget: 0.0'. Works when retried in isolation. Passes ~1/3 of full-suite parallel runs. Likely EMERGENT_LLM_KEY per-request budget accounting issue under load. Wrap call in try/except and surface a graceful 503 with retry-after so the admin form does not error out to the user."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AIChat toggle", "issue": "Fixed bottom-6 right-6 gold circle button is z-order-covered by the 'Made with Emergent' badge (id=emergent-badge). elementFromPoint at the button center returns the badge, so real user clicks never open the concierge panel. Move the toggle to e.g. bottom-24 right-6 or bottom-6 left-6, or raise its z-index above the badge.", "selector": "[data-testid='ai-chat-toggle']", "priority": "HIGH"},
+      {"component": "Admin Leads Kanban card", "issue": "Invalid HTML — the lead-card <button> (data-testid='lead-card-*') contains child <button> elements (data-testid='move-*-*' and lead-drawer trigger). React logs: 'In HTML, <button> cannot be a descendant of <button>. This will cause a hydration error.' Refactor the outer clickable wrapper to a <div role='button' tabIndex=0 onClick={...}> or split the click target so move buttons live outside the card button.", "selector": "[data-testid^='lead-card-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Properties page filter (native <select>)", "issue": "The Radix/native filter-type select rejected select_option('rent') via Playwright — the option value may be capitalized/labelled 'Rent' or a Radix-styled control masking a native select. Verify the option 'value' attributes and confirm filter changes trigger a listings refetch. Backend filtering endpoint works correctly (verified via API).", "affected_selectors": ["[data-testid='filter-type']", "[data-testid='results-count']"]}
+    ],
+    "design_issues": [
+      {"screen": "Home / bottom-right corner", "issues": ["AI concierge button collides with Emergent badge — visually and interactively overlapping"]},
+      {"screen": "Properties list (default view)", "issues": ["Default view shows only 5 mandates while KPI strip says 8. If intentional (default listing_type=buy), consider adding an 'All' segment or clarifying the count vs KPI."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Move or re-stack z-index of the AIChat floating toggle so it is not covered by #emergent-badge (HIGH — otherwise concierge is unreachable for real users).",
+    "Refactor admin Leads Kanban card to remove nested buttons (button-in-button hydration error).",
+    "Handle Emergent LLM budget/rate errors in /api/ai/describe-listing with a graceful 503 response and a user-facing toast in the admin listing form.",
+    "Verify the /properties filter <select> option values match backend filter enum values (buy|rent|off-plan|commercial). Confirm changes actually refetch results — filter did not narrow the result count in the automation run."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 766 lines and mixes auth, listings, leads, areas, journal, uploads, calc, AI in one module — consider splitting into routers/ subpackage for maintainability (all your CRUD/business logic in a single file will grow painful).",
+    "seed_demo_content assigns every seeded listing to the same agent — for a boutique demo this is fine, but consider distributing across multiple agents once more are added.",
+    "The AIChat SSE parser splits on '\\n\\n' but treats any 'data: [DONE]' payload as continue rather than break; not a functional bug because the server also closes the stream, but semantically the client should break out of the read loop.",
+    "server.py /admin/leads PUT accepts a raw dict with a whitelist; consider a Pydantic model for consistency and to reject unknown fields with 422 rather than silently dropping them.",
+    "Uploads endpoint stores files but does not validate max size or MIME beyond extension mapping — add a size cap and a hard MIME whitelist to prevent misuse.",
+    "get_current_user issues a DB round-trip on every authenticated request; acceptable for MVP but consider caching or trusting the JWT claims plus a lightweight role check for hot paths."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "98% (50/51 with 1 flaky)", "frontend": "~92% (core flows work; AI chat toggle blocked by badge is the only blocking UI issue)"},
+  "test_credentials": "admin@pointpenta.ae / Penta@Admin2026 and sarah@pointpenta.ae / Agent@Sarah2026 — both verified working. /app/memory/test_credentials.md is empty; main agent should populate it with these creds for future iterations.",
+  "seed_data_creation": "Backend pytest created several TEST_-prefixed listings and leads (via create/publish/archive flows). The test_admin_delete case cleans up its listing; the agent-owned pending listings and the archived TEST_Agent Listing remain in the DB and are visible in the admin listings screenshot. Consider adding a teardown fixture to purge TEST_ prefixed records after each run.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest lives at /app/backend/tests/backend_test.py — run via `cd /app && python -m pytest backend/tests/backend_test.py -v --tb=short --junitxml=/app/test_reports/pytest/pytest_results.xml`. Two AI tests can be flaky on parallel runs due to Emergent LLM per-key budget throttling; rerun individually to confirm. The high-priority UI fix to verify next iteration is that the AIChat floating button opens the panel with a normal mouse click (not JS-forced). Use `document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2)` on the toggle to confirm it returns the button itself rather than the emergent-badge. Also re-run admin Leads Kanban to confirm the button-in-button hydration warning is gone (check console errors).",
+  "rca of the issue": "1) AI chat toggle unreachable: The AIChat.jsx floating button uses `fixed bottom-6 right-6 z-40`. The Emergent preview shell injects a `<a id='emergent-badge'>` also positioned bottom-right, which sits on top (higher z-index). Verified via document.elementFromPoint on the button's center returning the badge, not the button. Mitigation: reposition (e.g. `bottom-24 right-6` or `bottom-6 left-6`), or raise z-index above the badge. 2) AI describe-listing 500: emergentintegrations raises ChatError with 'Budget has been exceeded! Current cost: 0.0, Max budget: 0.0' from litellm when many parallel requests hit the same key. Reproducible by running the full pytest suite in parallel (workers=2). Not reproducible on isolated calls. Mitigation: catch ChatError in ai_describe/ai_chat and return HTTPException(503, 'AI temporarily unavailable, retry in a moment') so the admin listing form can show a graceful toast."
+}

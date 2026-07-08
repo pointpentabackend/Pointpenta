@@ -1,0 +1,117 @@
+{
+  "theme_and_archetype": {
+    "theme": "hybrid",
+    "archetype": "5 (Luxury) High-Contrast Hybrid",
+    "rationale": "For Point Penta Real Estate, we want to exude trust, prestige, and Dubai luxury. The public marketing site leans into a dark, cinematic 'Midnight Slate' theme with 'Desert Sand' gold accents to showcase properties with museum-like elegance. The admin and CRM dashboards switch to a pristine, light-themed 'Swiss Brutalist' layout for pure readability and operational efficiency.",
+    "emotional_tone": ["Exclusive", "Authoritative", "Architectural", "Cinematic"]
+  },
+  "typography": {
+    "heading_font": "Cormorant Garamond",
+    "heading_rationale": "A highly elegant, classic serif that carries the 'Old Money' prestige and architectural sophistication required for high-end real estate.",
+    "body_font": "Manrope",
+    "body_rationale": "A highly legible, clean geometric sans-serif that balances the classic headings with modern, data-friendly clarity.",
+    "accent_font": "Outfit",
+    "hierarchy": {
+      "h1": "text-5xl sm:text-6xl tracking-tighter leading-none font-light",
+      "h2": "text-3xl sm:text-4xl tracking-tight leading-tight",
+      "h3": "text-xl sm:text-2xl font-medium",
+      "h4": "text-lg font-semibold",
+      "body": "text-base leading-relaxed tracking-normal",
+      "overline": "text-xs uppercase tracking-[0.2em] font-bold"
+    }
+  },
+  "color_palette": {
+    "marketing_dark": {
+      "base_background": "#0B0E14",
+      "surface_elevated": "#151921",
+      "primary_accent": "#D4AF37",
+      "secondary_accent": "#06402B",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#A1A1AA",
+      "border": "#272A30"
+    },
+    "dashboard_light": {
+      "base_background": "#F8F9FA",
+      "surface_elevated": "#FFFFFF",
+      "primary_accent": "#0B0E14",
+      "primary_accent_hover": "#D4AF37",
+      "text_primary": "#111827",
+      "text_secondary": "#6B7280",
+      "border": "#E5E7EB",
+      "status_success": "#10B981",
+      "status_warning": "#F59E0B",
+      "status_danger": "#EF4444"
+    }
+  },
+  "layout_strategy": {
+    "spacing": "Generous Spacing (p-12, p-16, p-24) on marketing pages. Dense and structural (p-4, p-6) on CRM dashboard.",
+    "grid_modes": {
+      "marketing": "Asymmetrical Bento grids (Mode A) for area guides and image galleries. Allow overlapping elements and negative space.",
+      "dashboard": "Strict Data Grids (Mode B). 'Control Room' grid with border-collapse styling for properties and leads."
+    },
+    "surface_treatment": {
+      "sticky_nav": "Crystal Glassmorphism: bg-black/60 backdrop-blur-xl border-b border-white/10 (Marketing).",
+      "property_cards": "Minimalist. Image-led with pure HTML/Tailwind. No heavy drop shadows. 1px inner border on hover.",
+      "hero_overlay": "Gradient overlay over full-bleed hero: bg-gradient-to-t from-black/80 via-black/40 to-transparent. Never flat opacity."
+    }
+  },
+  "component_rules": {
+    "buttons": "Square or very slightly rounded (rounded-sm). Primary buttons: bg-[#D4AF37] text-black hover:bg-white hover:text-black transition-colors. Minimalist outlines for secondary.",
+    "marketing_sections": "Use raw HTML/Tailwind (no Shadcn Card) for architectural, asymmetrical overlapping sections.",
+    "forms_and_dashboards": "Heavily customized Shadcn UI. Tables, Dropdowns, Inputs. Strip away Vercel-look; use sharp corners and high contrast states.",
+    "interactions": "Hover states must explicitly set text and background color. Forms must use Shadcn Select/Input for accessibility.",
+    "testing": "All interactive and key informational elements MUST include `data-testid` (e.g., `data-testid='search-properties-button'`)."
+  },
+  "motion_and_interactions": {
+    "scrolling": "Lenis smooth scrolling for premium feel.",
+    "transitions": "Slow, deliberate easing (e.g., transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)).",
+    "image_hover": "Subtle scale-up (scale-105) inside a bounded overflow-hidden container for property cards."
+  },
+  "accessibility": {
+    "contrast": "Ensure 4.5:1 ratio. Golden text (#D4AF37) against dark slate (#0B0E14) passes. Use text-shadow over images.",
+    "reduced_motion": "Wrap animations in respects-reduced-motion queries.",
+    "aria": "Include aria-labels for icon-only buttons (like AI Chat toggle)."
+  },
+  "media_and_assets": {
+    "icons": "Phosphor Icons (@phosphor-icons/react) for elegant, thin duotone weight.",
+    "images": {
+      "hero_architecture": {
+        "url": "https://images.unsplash.com/photo-1546412414-8035e1776c9a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwzfHxkdWJhaSUyMGx1eHVyeSUyMG1vZGVybiUyMGFyY2hpdGVjdHVyZXxlbnwwfHx8fDE3ODMzMjE3NDh8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Dubai urban skyline",
+        "placement": "Homepage hero background"
+      },
+      "hero_burj": {
+        "url": "https://images.unsplash.com/photo-1518684079-3c830dcef090?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxkdWJhaSUyMGx1eHVyeSUyMG1vZGVybiUyMGFyY2hpdGVjdHVyZXxlbnwwfHx8fDE3ODMzMjE3NDh8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Burj Al Arab luxury architecture",
+        "placement": "Area guides or Services hero"
+      },
+      "property_interior_1": {
+        "url": "https://images.unsplash.com/photo-1638885930125-85350348d266?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjByZWFsJTIwZXN0YXRlJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzgzMzIxNzQ4fDA&ixlib=rb-4.1.0&q=85",
+        "alt": "Luxury living room interior",
+        "placement": "Property detail main gallery"
+      },
+      "property_interior_2": {
+        "url": "https://images.pexels.com/photos/18285887/pexels-photo-18285887.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "alt": "Modern luxury kitchen",
+        "placement": "Property listing thumbnail"
+      },
+      "agent_portrait": {
+        "url": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjByZWFsJTIwZXN0YXRlJTIwYWdlbnQlMjBtYW4lMjBpbiUyMHN1aXR8ZW58MHx8fHwxNzgzMzIxNzU4fDA&ixlib=rb-4.1.0&q=85",
+        "alt": "Professional Real Estate Agent",
+        "placement": "Team/Agent card"
+      },
+      "sunset_view": {
+        "url": "https://images.unsplash.com/photo-1564078516393-cf04bd966897?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBsaXZpbmclMjByb29tJTIwd2luZG93JTIwc3Vuc2V0fGVufDB8fHx8MTc4MzMyMTc1OHww&ixlib=rb-4.1.0&q=85",
+        "alt": "Modern living room window sunset",
+        "placement": "Investment guide background or About page"
+      }
+    }
+  },
+  "instructions_to_main_agent": {
+    "architecture_and_phases": "Before coding, plan the architecture: Marketing site (React), CRM Dashboard, public property routes, and API endpoints. Define DB schema for listings, agents, leads, and area guides.",
+    "testing_requirement": "Crucial: Apply `data-testid` to all interactive elements for automated E2E testing.",
+    "styling": "Do not use 'Inter' for headings. Stick to Cormorant Garamond for headings and Manrope for body. Apply dark theme to public marketing, light theme to CRM dashboard.",
+    "ui_components": "Install and use Shadcn UI exclusively for complex interactive components (Forms, Tables, Dialogs) in the dashboard and calculators. Use pure Tailwind for creative marketing sections.",
+    "placeholder_ban": "Do NOT use placeholder images. Use ONLY the media URLs provided in the media_and_assets block."
+  }
+}

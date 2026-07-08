@@ -1,0 +1,52 @@
+{
+  "summary": "Iteration-9 verification of Point Penta bug-batch + admin developer CRUD/logo upload. Backend: NEW /app/backend/tests/test_v8_admin_developers.py — 15/17 pass. Admin CRUD (create/read/update/delete) OK, role gating OK (agent 403, anon 401), logo upload happy path (tiny PNG) → 200 with /api/files/... URL, rejection of .exe / .txt → 400, public /api/developers regression → 88 items across 7 emirates. TWO failures both data/migration-driven (see below). Frontend (Playwright, live preview): (1) Home KPI ribbon — kpi-listings absent, kpi-communities/agents/founded all present, grid-cols-3 md+ confirmed. (2) 'Five ways we work.' heading + 5 tiles all present (Sales & Advisory, Leasing, Off-plan, Investment desk, Property management). (3) Footer contains '902, Ithra Tower' + 'Al Garhoud, Dubai, UAE'; no 'One Central' / 'Sheikh Zayed'. (4) Contact page /contact renders new address in Head office block. (5) Language switcher dropdown renders all 7 languages — English enabled, other 6 disabled with amber 'Coming soon' badges (6 badges counted). (6) Admin sidebar shows 'Developers' link for admin only (agent count=0). (7) /admin/developers renders 88 rows, 8 emirate chips, search input; Dubai filter → 53, Abu Dhabi → 11. (8) /admin/developers/emaar-properties/edit pre-fills name='Emaar Properties', year=1997, and shows Brand-logo section with file input, upload button, URL input; logo upload via UI succeeds → toast 'Logo uploaded' + URL /api/files/developer-logos/emaar-properties-<hash>.png. (9) /admin/developers/new hides the Brand-logo section as expected.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/developers/emaar-properties", "issue": "DB row polluted from prior manual testing — description='Updated by test', headquarters=null, logo=null. Break the acceptance criterion 'GET /api/developers/emaar-properties still returns the developer with logo, website, year_established.' Fix: either re-seed by deleting the row so seeder rehydrates, or run a one-off migration to restore fields from uae_developers.py.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/admin/email-templates", "issue": "'Welcome — new enquiry' template body in DB still shows the OLD address — does not contain 'Ithra Tower'. Root cause: DEFAULT_EMAIL_TEMPLATES seeder is idempotent (`if not await db.email_templates.find_one({name})`), so the code change in server.py never overwrites the existing row. Fix: add a migration or update-in-place for this specific template."},
+      {"endpoint": "PUT /api/admin/developers/{slug}", "issue": "Full-replace semantics via DeveloperIn (all Optional fields default to None). Any PUT that omits logo/headquarters/description silently wipes those fields. Frontend DeveloperForm.jsx correctly GETs first and re-sends all fields, but the API is fragile — recommend switching to model_dump(exclude_unset=True) or PATCH semantics."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/developers", "issues": ["Row count is 88 (not the promised 87) because the polluted legacy 'Emaar Properties' row without a Dubai emirate is now duplicated with the correct 'Emaar Properties' Dubai row → two visually identical rows (one with EP monogram, one with initials placeholder). Same duplication issue was flagged in iteration_8 for aldar/damac/nakheel/sobha and is still present."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_v8_admin_developers.py",
+    "/app/test_reports/pytest/pytest_v8_iter9.xml"
+  ],
+  "action_items": [
+    "HIGH: Restore emaar-properties data (logo, headquarters='Emaar Square, Dubai', description) — currently wiped by a prior test PUT.",
+    "MEDIUM: Add a one-time migration to update the 'Welcome — new enquiry' email template body in the DB to include '902, Ithra Tower, Al Garhoud, Dubai, UAE'. Current idempotent seeder won't do it.",
+    "MEDIUM: Change /api/admin/developers/{slug} PUT to use model_dump(exclude_unset=True) OR keep full-replace but make the frontend always merge with the loaded object (it currently does, but the pattern is dangerous for any API client).",
+    "LOW: Purge or backfill the 8 legacy null-emirate developer rows (aldar, damac, emaar, meraas, meydan, nakheel, select-group, sobha) — still causing duplicate rows on both the admin table and the public /developers page (open from iteration_8)."
+  ],
+  "critical_code_review_comments": [
+    "GOOD: Admin developer CRUD is clean and role-gated with require_admin dependency — agents correctly get 403 across GET/POST/PUT/DELETE/logo.",
+    "GOOD: Logo upload validates extension (png/jpg/jpeg/webp/svg) before consuming the file, stores via put_object, tracks in db.files, and updates developer.logo atomically.",
+    "GOOD: LanguageSwitcher renders all 7 langs from LANGS with disabled state + 'Coming soon' badge — matches the exact spec.",
+    "GOOD: AdminLayout.jsx filters 'Developers' sidebar link with adminOnly:true so agents don't see it.",
+    "GOOD: DeveloperForm.jsx hides Brand-logo section on new (isEdit=false) so users can't upload before slug exists.",
+    "MINOR: DeveloperForm.jsx unused import — none, but the form's Slug field is disabled on edit which is correct.",
+    "MINOR: /api/admin/developers/{slug}/logo doesn't validate content-type / magic-bytes, only extension. A .png with malicious payload would be accepted. Consider checking the first bytes match the extension.",
+    "MINOR: Seed idempotency without an update path means any CMS-worthy content baked into code (email templates, developer descriptions) becomes stale in production. Consider a version-tagged seeder that upserts on version bump."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_v8_admin_developers.py"
+  ],
+  "success_rate": {
+    "backend": "88% (15/17 v8 tests pass — 2 failures are pre-existing data-pollution & missing migration, both non-code bugs). Older v7 suite: 9/10 pass (same emaar-properties data issue).",
+    "frontend": "100% of the 13 required UI checks — home ribbon, 5 service tiles, footer address, contact page address, lang-switcher (7 langs + 6 'Coming soon' badges + english active), admin sidebar Developers link (admin-only, agent hidden), /admin/developers table with 8 emirate chips + search + edit/delete + emirate filter narrowing, /admin/developers/emaar-properties/edit pre-filled + logo upload works end-to-end (200 + toast + URL updated), /admin/developers/new hides logo section."
+  },
+  "test_credentials": "Admin admin@pointpenta.ae / Penta@Admin2026 · Agent sarah@pointpenta.ae / Agent@Sarah2026 (from /app/memory/test_credentials.md).",
+  "seed_data_creation": "Uploaded /api/files/developer-logos/emaar-properties-<hash>.png (tiny 1x1 PNG) during logo-upload happy-path test. This is now the actual logo for emaar-properties — main agent should either treat it as fine (it's a valid PNG) or replace it with the original monogram URL when restoring the row.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run backend regressions with: `cd /app && python -m pytest backend/tests/ -n 0 -q --junitxml=/app/test_reports/pytest/regression.xml`. The two v8 failures are DATA-level, not CODE — once main agent (a) restores emaar-properties fields and (b) migrates the 'Welcome — new enquiry' email template body to include 'Ithra Tower', both should flip green. Frontend UI is fully covered — no re-testing needed unless the DeveloperForm layout changes.",
+  "rca_of_the_issue": "Two failures, both DB-state related — code correctness is intact: (1) emaar-properties row was mutated by a prior PUT (likely main-agent's smoke-test) that omitted logo/headquarters/description, and because DeveloperIn defaults those to None the fields were wiped. (2) The seeded 'Welcome — new enquiry' email template body was updated in code but the DB seeder only inserts when name doesn't exist — the existing row still holds the pre-change body. Both are fixable by main agent via a targeted migration or manual DB update."
+}

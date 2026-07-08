@@ -1,0 +1,49 @@
+{
+  "summary": "Second-iteration testing of Point Penta v2 features (SEO, Leaflet maps, favourites/compare, saved searches, recently viewed, WhatsApp, notifications, analytics dashboard, AED-vs-INR + mortgage pre-qualification, expanded listing fields). Backend: 63/63 pytest tests pass — 12 new v2 endpoint tests (sitemap/robots, views counter, currency calc, pre-qual creates lead+notification, lead notification fan-out, notifications list+unread+mark-read, analytics shape/sort, new listing fields accepted) + 51 legacy tests. Frontend: home meta/canonical/OG/JSON-LD present; properties page has breadcrumb, sort, save-search (localStorage populated), advanced filters, favourite/compare on cards, floating CompareBar with 3-item chip + 'Compare 3' CTA + Clear; property detail (direct load) has correct title, 4 JSON-LD scripts (RealEstateAgent, RealEstateListing, BreadcrumbList, FAQPage), leaflet dark map, WhatsApp deep-link with pre-filled message, 4 FAQ items, video/tour/brochure buttons correctly HIDDEN for seeded listings, hero favorite+compare buttons; /favorites lists saved cards; /compare shows Side-by-side table with PRICE/BEDROOMS/BATHROOMS/AREA/COMMUNITY/AMENITIES rows; recently-viewed section appears on /properties after visiting 2 detail pages; /areas/downtown-dubai has correct title, CommunityMap with 7 leaflet markers, WhatsApp; /calculators has 6 tabs (Mortgage/DLD/Rental/GoldenVisa/AED-vs-INR/Pre-qualify); /mortgage-pre-qualification computes AED 3,198,655 max affordable AND creates lead in DB (verified via admin API); /admin/analytics shows 4 KPI cards, 14-day sparkline, 6-stage pipeline bars, top viewed mandates sorted by views desc, inventory-by-community bars; /admin/listings/new form has Video URL, 360° URL, Brochure, Floor plan, Latitude, Longitude, FAQ Add/Remove, image uploader; /admin/listings has All/Published/Pending/Archived tabs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "SEO / react-helmet-async",
+        "issue": "PublicLayout.jsx unconditionally renders <SEO path=\"/\" ...> alongside the child page's SEO. react-helmet-async accumulates duplicate <link rel=\"canonical\"> and <meta property=\"og:url\"> tags — verified on /properties/{id}: two canonical <link> tags exist (one root, one detail) and og:url resolves to the root '/' rather than the detail URL. This dilutes SEO signals and Google will pick one arbitrarily. Fix: remove title/description/path/canonical from the layout SEO (keep only the organization JSON-LD schema — extract into a schema-only Helmet), so each child page owns the canonical/og:url/title uniquely.",
+        "selector": "PublicLayout.jsx line 12-17 <SEO title=... path=\"/\" schema={organizationSchema()} />",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "/admin/listings",
+        "issues": ["Six leftover TEST_ prefixed listings from prior pytest runs (TEST_Agent Cannot Publish x3, TEST_Agent Listing x3) are visible in the admin table. Add a teardown fixture in backend_test.py that deletes listings/leads with 'TEST_' prefix after each session so admin doesn't accumulate junk."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_v2_features.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_v2_results.xml"
+  ],
+  "action_items": [
+    "SEO duplicate-canonical bug: refactor PublicLayout SEO so only the organization JSON-LD schema is injected in the layout — remove title/description/path/canonical/og:url from the layout SEO so children own those tags uniquely (currently produces 2 <link rel=canonical> and wrong og:url on every non-home page).",
+    "Add a pytest session-scope teardown that deletes all listings/leads with 'TEST_' or 'test_' prefix to prevent admin listings screen accumulating junk between iterations."
+  ],
+  "critical_code_review_comments": [
+    "PublicLayout.jsx should NOT render an SEO with path/canonical — this is the root cause of the duplicate canonical issue. A `<SchemaOnly schema={organizationSchema()} />` wrapper (Helmet with only <script type='application/ld+json'>) would be safer than reusing SEO.jsx.",
+    "server.py has grown to ~950 lines mixing auth, listings, leads, calculators, notifications, analytics, SEO and AI — carry forward the previous iteration's suggestion to split into /app/backend/routes/*.py by domain.",
+    "calc/pre-qualification silently no-ops (still returns numbers) when lead.email is missing but does not distinguish the case in the response — consider returning `{lead_created: bool}` so the frontend can accurately confirm follow-up.",
+    "GET /api/listings/{id} increments views on every call, including admin previews and bots — consider excluding staff (require anonymous session) or debouncing to prevent inflated view counts."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_v2_features.py (new)"
+  ],
+  "success_rate": {"backend": "100% (63/63)", "frontend": "~95% — all functional flows work; single HIGH-priority SEO bug (duplicate canonical) is cosmetic to users but affects search-engine ranking"},
+  "test_credentials": "admin@pointpenta.ae / Penta@Admin2026 and sarah@pointpenta.ae / Agent@Sarah2026 — both verified. /app/memory/test_credentials.md is still empty; main agent should populate.",
+  "seed_data_creation": "test_v2_features.py creates listings with TEST_V2_Fields prefix (self-cleans via DELETE), several TEST_LEAD_/TEST_NREAD_/TEST_READMARK_/TEST_prequal_ leads (not cleaned), and TEST_UI_ leads from playwright pre-qualification submission (not cleaned). No new agents created.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "New v2 pytest suite: /app/backend/tests/test_v2_features.py (run with `-n 0` since it queries mutable notification/lead state that races under parallel workers). Combined run: `python -m pytest backend/tests/ -v -n 0 --junitxml=/app/test_reports/pytest/pytest_results.xml` (63 tests, ~24s). Correct data-testid conventions on this codebase: `favorite-{id}` (not `favorite-btn-{id}`), `compare-{id}` (not `compare-checkbox-{id}`), `toggle-advanced` (not `filter-advanced-toggle`), `sort-select` (not `filter-sort`), `faq-{i}` on PropertyDetail vs `area-faq-{i}` on AreaDetail. Sort <select> option values use underscores: `newest|price_asc|price_desc|beds_desc|area_desc`. Direct URL loads work fine for SEO tests; navigating between routes may briefly show stale titles due to helmet-async render timing — always wait 1500ms after networkidle before asserting head tags. Retest priorities after main agent fixes the SEO refactor: (a) verify only ONE `<link rel=canonical>` per page and og:url matches the current path on /properties/{id} + /areas/{slug} + /journal/{slug} + /calculators + /favorites + /compare + /mortgage-pre-qualification.",
+  "rca_of_the_issue": "Duplicate canonical / wrong og:url: PublicLayout.jsx (lines 12-17) mounts a SEO component with path=\"/\" and the organization JSON-LD schema. Every child page (PropertyDetail, AreaDetail, Properties, etc.) mounts its own SEO with the correct page path. react-helmet-async treats each Helmet's <link rel=canonical> and <meta property=og:url> as independent tags — it does NOT dedupe by attribute — so BOTH end up in the DOM. Which one 'wins' for a crawler is undefined. Verified via `Array.from(document.querySelectorAll('link[rel=canonical]')).map(l=>l.href)` returning ['https://.../','https://.../properties/{id}']. Fix: extract the organization JSON-LD into a lightweight `<OrgSchema />` component that ONLY injects the <script type='application/ld+json'> tag (no title/description/canonical/og:url), and use it in PublicLayout. Keep the child SEO components as sole owners of canonical/og:url/title/description."
+}

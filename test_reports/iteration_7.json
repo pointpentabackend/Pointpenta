@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration-7 regression re-verification of the P0 stale-cache fix from iteration_6. Backend: cache-refresh fix in _apply_translation is VERIFIED — all 15 read endpoints now compute `_al = await _allowed_langs()` per-request and pass it as the 4th arg (server.py:718, 743, 857, 866, 884, 893, 1323-1337, 1397, 1405-1443). Manual curl reproduction PASSES: publish ar globally + publish community entity translation → next GET /api/communities/al-barari?lang=ar immediately returns Arabic name 'مجتمع تجريبي' (no restart); flip global ar back to draft → next GET immediately returns English 'Al Barari'. Pytest: 142 passed / 2 failed / 1 skipped across all 6 test files. The 3 previously-flaky v6 i18n tests (TestPublicI18nStatus / TestGlobalLangPublish / TestEntityStatusGating) now ALL PASS when running with -n 0 (serial). Remaining 2 failures are the pre-existing data/test-expectation drift issues carried over from iteration_6 (v3 listing count 18 vs 20, v4 missing investment_score) — unrelated to this iteration's cache fix. Frontend end-to-end verified: /admin/translations publish ar → home page shows [data-testid=lang-switcher-btn] → pick [data-testid=lang-option-ar] → html dir='rtl' lang='ar' + Arabic characters render in nav/hero (strings.js hand-translation) → set ar back to draft → switcher disappears from home.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/listings", "issue": "test_v3_content.py::test_total_20_published still expects 20 but gets 18 — 2 rentals correctly excluded from public /listings by new visibility policy. Test needs updating (not a bug)."},
+      {"endpoint": "GET /api/communities", "issue": "test_v4_data_module.py::test_community_has_lat_lng_and_score fails because the 64-community UAE seed (uae_communities.py) intentionally omits investment_score. Either backfill defaults or relax test to accept optional."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_v6_i18n_gating_rentals.py",
+    "/app/test_reports/pytest/pytest_v6_iter7.xml",
+    "/app/test_reports/pytest/pytest_iter7_full.xml"
+  ],
+  "action_items": [
+    "Update test_v3_content.py::test_total_20_published to expect 18 (sales only) since new visibility policy hides 2 rentals from /api/listings.",
+    "Backfill investment_score / family_score / luxury_score on the 64 uae_communities seed OR relax test_v4_data_module::test_community_has_lat_lng_and_score to accept null.",
+    "OPTIONAL: replace pytest.ini `addopts = -n 2 --dist loadscope` with a serialized default for the i18n test module, or merge TestPublicI18nStatus/TestGlobalLangPublish/TestEntityStatusGating into ONE class so loadscope pins them to a single worker — the current fix removes the RACES only when the agent explicitly passes -n 0."
+  ],
+  "critical_code_review_comments": [
+    "GOOD: The fix is applied consistently and idiomatically — each read endpoint calls `_al = await _allowed_langs()` once and reuses it across the list comprehension. Prevents both the stale-cache bug and duplicate DB hits inside comprehensions.",
+    "STILL OPEN: server.py is 2364 lines — extracting /admin/i18n/*, /i18n/status, /translate/* into routes/i18n.py would drop server.py by ~300 lines and localize this cache concern.",
+    "STILL OPEN: _ALLOWED_LANGS_CACHE is a module-level mutable dict without a lock — safe on single-worker uvicorn but breaks with multi-worker gunicorn. Consider Redis-backed cache if multi-worker deploy is planned.",
+    "OBSERVABILITY: `_invalidate_lang_cache` only clears the TTL; the very next `_allowed_langs()` call refills it. Good, but no log line exists to confirm cache was refreshed after admin toggle — add DEBUG log for observability.",
+    "STILL OPEN from iter_6: rental migration `_migrate_translations_to_draft` (server.py:359-362) is silent — add INFO log with count of rentals flipped to admin_only."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "98.6% (142/144 pytest; both remaining failures are pre-existing data/test-drift issues from iter_6, unrelated to this iteration's cache fix). i18n gating: 16/16 + 1 legitimate skip (POST /api/listings requires description).",
+    "frontend": "100% of tested flows — publish→switcher-visible→pick-ar→dir=rtl+Arabic-text-renders→draft→switcher-hidden all verified."
+  },
+  "test_credentials": "admin@pointpenta.ae / Penta@Admin2026 (from /app/memory/test_credentials.md) — verified working.",
+  "seed_data_creation": "test_v6 test_bulk_saves_draft_no_public_leak persists 1 French machine-draft translation. All global lang statuses reset to 'not_started' at end of run (verified). Manual curl verification created and rolled back its own ar community translation edits; global ar reset to not_started at end.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "P0 cache-refresh regression is FIXED and verified. Run full suite serially: `cd /app && REACT_APP_BACKEND_URL=<url> python -m pytest backend/tests/ -n 0 -q`. Note pytest.ini forces -n 2 --dist loadscope; pass `-n 0` to override for i18n tests. Manual curl repro at /tmp/verify_cache_fix.sh. Two remaining failures are stale test expectations (v3 count 18 vs 20, v4 missing investment_score) — main agent can safely update those tests. Frontend testids: lang-switcher-btn, lang-option-{ar|ru|zh|fr|ja|ko}, i18n-global-{lang}-{status}. AdminLayout sidebar labels: 'Listings (Sales)', 'Rentals (Internal)', 'Translations'. Login URL /login.",
+  "rca_of_the_issue": "Iteration-6 RCA (stale _ALLOWED_LANGS_CACHE never refreshed inside _apply_translation because callers never awaited _allowed_langs before invoking the sync helper) is FIXED in iteration-7. Verified by (a) reading server.py — every read endpoint now precomputes `_al = await _allowed_langs()` and threads it into _apply_translation's 4th arg; (b) live curl round-trip against the preview URL — publish→immediate GET returns Arabic; draft→immediate GET returns English; (c) v6 i18n gating tests (TestGlobalLangPublish, TestEntityStatusGating) previously flaky now pass 100% under serial pytest."
+}

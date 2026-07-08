@@ -1,0 +1,41 @@
+{
+  "summary": "Verified CsvInput bug fix across all four admin forms (Project, Community, Developer, Listing). Bug (space/comma stripping while typing) is fully resolved. 19/19 CSV input assertions passed including trailing-space, trailing-comma, multi-word entries, and edit-existing regression.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/frontend/src/pages/admin/CsvInput.jsx"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "CsvInput useEffect sync depends only on [value]; the linter may warn about missing `text` dep, but this is intentional (avoids overwriting local edit while typing). Consider a comment or eslint-disable to document intent.",
+    "onChange during typing calls parse() which filters empty tokens — the parsed array passed to parent is correct, but if a user types 'A,' the array becomes ['A'] and if parent immediately re-renders and the field loses/regains focus the raw ', ' would still be preserved locally only if `focused.current` remained true. Current behaviour verified fine in tests. Fine as-is.",
+    "Small enhancement: no aria-label on <input> in CsvInput; testid + surrounding <label> already provide accessible name via wrapping label."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "100% (19/19)"},
+  "test_credentials": "admin@pointpenta.com / Penta@Admin2026 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created one draft project via UI 'TEST_CSV_Project_<ts>' with landmarks=[Palm Jumeirah, Business Bay]. Safe to leave or clean.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "CsvInput fix (local raw text state, parse on change, canonicalise on blur) works across ProjectForm (project-input-landmarks/amenities/unit-types/gallery/floorplans), CommunityForm (community-input-landmarks/schools/hospitals/metro/malls/amenities/gallery), DeveloperForm (developer-input-emirates/awards), ListingForm (lf-amen/lf-features). Trailing spaces and 'x, ' patterns preserved during typing. Edit-existing project correctly rehydrates array as CSV string and permits appending.",
+  "detailed_test_results": {
+    "project_form": {
+      "landmarks": "PASS — 'Downtown Dubai, Burj Khalifa, DIFC Gate' preserved",
+      "amenities": "PASS — 'Infinity pool, Rooftop Gym, 24/7 Concierge' preserved",
+      "unit_types": "PASS — 'Studio, 1 BR, 2 BR Duplex, 3 BR' preserved (multi-word entries with spaces)",
+      "gallery": "PASS — URLs with commas preserved",
+      "floorplans": "PASS — multi-word entries preserved",
+      "trailing_comma_space": "PASS — 'Palm Jumeirah, ' (trailing comma+space) NOT stripped mid-typing",
+      "after_add": "PASS — final 'Palm Jumeirah, Business Bay' correct",
+      "save_draft": "PASS — 'Project created' toast + navigated to /admin/projects"
+    },
+    "community_form": "PASS all 7 fields (landmarks, schools, hospitals, metro, malls, amenities, gallery)",
+    "developer_form": "PASS emirates_of_operation and awards",
+    "listing_form": "PASS amenities and features",
+    "regression_edit_existing_project": "PASS — landmarks loaded as 'Palm Jumeirah, Business Bay' and appending ', TEST_Extra_Landmark' worked correctly"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration-8 verification of the 4 UX fixes + UAE developer database expansion. Backend: NEW test suite /app/backend/tests/test_v7_developers_home.py — 10/10 pass. GET /api/developers returns 87 items across all 7 emirates (Dubai 52, Abu Dhabi 11, Sharjah 6, RAK 3, Ajman 4, Fujairah 2, UAQ 1 + 8 legacy seeds with null emirate). ?emirate=Abu Dhabi correctly narrows to exactly 11. GET /api/developers/emaar-properties → Est.1997, Emaar Square Dubai, emaar.com. GET /api/developers/aldar-properties → Est.2004, Al Raha Beach Abu Dhabi, aldar.com, emirate=Abu Dhabi. i18n and rentals-visibility regression suites still pass (v6: 16 passed, 1 skipped). Frontend (Playwright, live preview URL): (1) nav-logo contains ONLY <img> (no wordmark <span>) — confirmed both header & footer, no 'UAE·India' text. (2) lang-switcher-btn visible with only English published; dropdown contains exactly ['en']. (3) Home hero shows 'Est. 2026' overline; 'Est. 2013' completely absent; 'On file this month' mandates callout removed. (4) KPI ribbon: kpi-founded exists with value '2026'; kpi-years absent. (5) /developers page renders all 8 emirate chips (All, Dubai, Abu Dhabi, Sharjah, Ras Al Khaimah, Ajman, Fujairah, Umm Al Quwain), search input, grouped-by-emirate grid, 87 dev cards total. Abu Dhabi filter narrows to 11 cards. Search 'Emaar' returns 2 cards (emaar-properties + legacy emaar). (6) /developers/emaar-properties and /developers/aldar-properties both render logo panel, Est. year, HQ, website in info sidebar, description paragraph — visually verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/developers", "issue": "8 legacy seed developers (slugs: aldar, damac, emaar, meraas, meydan, nakheel, select-group, sobha) have emirate=null and NO logo — they appear as duplicates of the new UAE dataset (e.g. emaar vs emaar-properties, aldar vs aldar-properties). Consider deleting/migrating them to avoid the 'Other' bucket on /developers and duplicate search hits."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Developers.jsx", "issue": "Grouped-by-emirate view creates an 'Other' section containing the 8 legacy seed developers that have emirate=null. Result: users see 'Emaar Properties' twice (once under Other with broken/missing logo, once under Dubai with EP monogram). Same for Aldar/Damac/Nakheel/Sobha. Duplicate confusing UX.", "selector": "[data-testid='developers-page']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_v7_developers_home.py",
+    "/app/test_reports/pytest/pytest_v7_iter8.xml"
+  ],
+  "action_items": [
+    "Data cleanup: purge or hide the 8 legacy seed developers with emirate=null (aldar/damac/emaar/meraas/meydan/nakheel/select-group/sobha) OR backfill emirate + logo. Otherwise /developers renders duplicate cards under an 'Other' group and search 'Emaar' returns two entries.",
+    "OPTIONAL: on the frontend group-by-emirate view, filter out items whose emirate is falsy (or fold them into a specific emirate) so the 'Other' bucket disappears until data is fixed."
+  ],
+  "critical_code_review_comments": [
+    "GOOD: /api/developers query now correctly ORs {published: true} with {publish_status: 'published'} and threads ?emirate= through both `emirate` and `emirates_of_operation` — matches the requirement exactly (server.py:1300-1306).",
+    "GOOD: Nav.jsx and Footer.jsx are pure image logos — no wordmark span; nav-logo has data-testid.",
+    "GOOD: LanguageSwitcher hides only when availableLangs.length===0; because English is always in enabled_langs, the button is now always visible on the public site.",
+    "MINOR: uae_developers.py generates monogram logos via ui-avatars.com — external dependency (3rd-party service). If ui-avatars.com goes down, ALL 79 monograms break at once. Consider caching to /app/frontend/public/developers/*.png at build time, or generating an inline SVG data-URI.",
+    "MINOR: /api/developers has NO pagination — 87 items today, fine, but if the list grows past a few hundred the payload will get chunky. Add optional limit/offset.",
+    "OPEN from prior iterations: server.py is still 2373 lines; extraction of /admin/i18n and /developers into routes/ modules would help maintainability."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_v7_developers_home.py"
+  ],
+  "success_rate": {
+    "backend": "100% (10/10 new v7 tests pass; v6 regression 16/16 pass)",
+    "frontend": "100% of the 6 required flows verified — header logo image-only, footer logo image-only, language-switcher always visible with English-only dropdown, home Est. 2026 + no mandates callout, KPI ribbon shows Founded 2026 (no Years), /developers renders 87 cards + 8 emirate chips + working search & filter, /developers/emaar-properties + /developers/aldar-properties render logo + info sidebar + description."
+  },
+  "test_credentials": "admin@pointpenta.ae / Penta@Admin2026 (from /app/memory/test_credentials.md) — not needed for this iteration (all endpoints are public).",
+  "seed_data_creation": "None. The v7 test file only reads public endpoints — no writes/rollback.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "New v7 backend test file lives at /app/backend/tests/test_v7_developers_home.py — 10 tests, ~1 second, no fixtures required. Run all backend regressions with: `cd /app && python -m pytest backend/tests/ -n 0 -q`. Duplicate-developers issue is data-only (frontend & backend code are correct); main agent should either (a) delete the 8 legacy seed developers by slug, (b) backfill their emirate/logo, or (c) add a client-side filter in Developers.jsx to hide entries without emirate.",
+  "rca_of_the_issue": "N/A — no bugs introduced by this iteration. Only pre-existing data issue: the initial seed inserted 8 developers (slugs: aldar, damac, emaar, meraas, meydan, nakheel, select-group, sobha) before the UAE_DEVELOPERS roster was added. When the new roster (emaar-properties etc.) was seeded via idempotent insertion, the legacy 8 remained. They lack emirate and logo, so they show up in an 'Other' bucket with broken images."
+}
