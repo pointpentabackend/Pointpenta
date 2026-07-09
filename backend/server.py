@@ -355,57 +355,60 @@ def clean(doc: dict) -> dict:
 # ==========================================================================
 @app.on_event("startup")
 async def startup():
-    await db.users.create_index("email", unique=True)
-    await db.listings.create_index("reference")
-    await db.listings.create_index("community")
-    await db.leads.create_index("email")
-    await db.area_guides.create_index("slug", unique=True)
-    await db.journal.create_index("slug", unique=True)
-    await db.developers.create_index("slug", unique=True)
-    await db.projects.create_index("slug", unique=True)
-    await db.projects.create_index("developer_id")
-    await db.listings.create_index("developer_id")
-    await db.listings.create_index("project_id")
-    init_storage()
-    await seed_admin()
-    await seed_demo_content()
-    await _migrate_translations_to_draft()
-    # Warm the allowed-langs cache from persisted i18n_settings
-    await _allowed_langs()
-    # One-off migration: publish all 7 UI languages by default. The static
-    # `STRINGS` bundle already ships with translations for all 7 languages; the
-    # DB switch just controls whether the switcher lets a visitor pick them.
-    # Content-level translations (listings/journal) still fall back to English
-    # if no per-item translation exists in the DB.
-    _settings_doc = await db.i18n_settings.find_one({"_id": "global"}) or {}
-    if not _settings_doc.get("ui_langs_bootstrapped"):
-        langs_field = _settings_doc.get("langs") or {}
-        for _l in ("ar", "ru", "zh", "fr", "ja", "ko"):
-            # Only auto-publish if the admin has never touched this lang yet
-            # (i.e. it's missing OR still at the default 'draft'/'not_started').
-            if langs_field.get(_l) in (None, "draft", "not_started"):
-                langs_field[_l] = "published"
-        await db.i18n_settings.update_one(
-            {"_id": "global"},
-            {"$set": {"langs": langs_field, "ui_langs_bootstrapped": True,
-                       "updated_at": now_iso()}},
-            upsert=True,
+    try:
+        await db.users.create_index("email", unique=True)
+        await db.listings.create_index("reference")
+        await db.listings.create_index("community")
+        await db.leads.create_index("email")
+        await db.area_guides.create_index("slug", unique=True)
+        await db.journal.create_index("slug", unique=True)
+        await db.developers.create_index("slug", unique=True)
+        await db.projects.create_index("slug", unique=True)
+        await db.projects.create_index("developer_id")
+        await db.listings.create_index("developer_id")
+        await db.listings.create_index("project_id")
+        init_storage()
+        await seed_admin()
+        await seed_demo_content()
+        await _migrate_translations_to_draft()
+        # Warm the allowed-langs cache from persisted i18n_settings
+        await _allowed_langs()
+        # One-off migration: publish all 7 UI languages by default. The static
+        # `STRINGS` bundle already ships with translations for all 7 languages; the
+        # DB switch just controls whether the switcher lets a visitor pick them.
+        # Content-level translations (listings/journal) still fall back to English
+        # if no per-item translation exists in the DB.
+        _settings_doc = await db.i18n_settings.find_one({"_id": "global"}) or {}
+        if not _settings_doc.get("ui_langs_bootstrapped"):
+            langs_field = _settings_doc.get("langs") or {}
+            for _l in ("ar", "ru", "zh", "fr", "ja", "ko"):
+                # Only auto-publish if the admin has never touched this lang yet
+                # (i.e. it's missing OR still at the default 'draft'/'not_started').
+                if langs_field.get(_l) in (None, "draft", "not_started"):
+                    langs_field[_l] = "published"
+            await db.i18n_settings.update_one(
+                {"_id": "global"},
+                {"$set": {"langs": langs_field, "ui_langs_bootstrapped": True,
+                           "updated_at": now_iso()}},
+                upsert=True,
+            )
+            _invalidate_lang_cache()
+            logger.info("i18n: bootstrapped all 7 UI languages as published")
+        # Start the daily journal AI generator (07:00 GST)
+        _start_journal_scheduler()
+        # Crash-recovery: any translation job left in `running`/`queued` from a
+        # previous process death (e.g. hot-reload) is stale — mark it failed so
+        # the admin UI can surface the actual state and the operator can re-run.
+        stale = await db.translation_jobs.update_many(
+            {"status": {"$in": ["running", "queued"]}},
+            {"$set": {"status": "failed",
+                       "error": "process restart — job aborted mid-run; safe to retry (already-translated pairs are skipped)",
+                       "completed_at": now_iso()}},
         )
-        _invalidate_lang_cache()
-        logger.info("i18n: bootstrapped all 7 UI languages as published")
-    # Start the daily journal AI generator (07:00 GST)
-    _start_journal_scheduler()
-    # Crash-recovery: any translation job left in `running`/`queued` from a
-    # previous process death (e.g. hot-reload) is stale — mark it failed so
-    # the admin UI can surface the actual state and the operator can re-run.
-    stale = await db.translation_jobs.update_many(
-        {"status": {"$in": ["running", "queued"]}},
-        {"$set": {"status": "failed",
-                   "error": "process restart — job aborted mid-run; safe to retry (already-translated pairs are skipped)",
-                   "completed_at": now_iso()}},
-    )
-    if stale.modified_count:
-        logger.info(f"i18n: marked {stale.modified_count} stale translation job(s) as failed")
+        if stale.modified_count:
+            logger.info(f"i18n: marked {stale.modified_count} stale translation job(s) as failed")
+    except Exception as e:
+        logger.error(f"CRITICAL ERROR during backend startup: {e}")
 
 
 _scheduler = None
