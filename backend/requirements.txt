@@ -18,3 +18,4 @@ pymongo
 motor
 resend
 python-multipart
+httpx
